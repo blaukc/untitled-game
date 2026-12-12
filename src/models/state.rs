@@ -42,11 +42,12 @@ pub struct GameState {
     pub current_world_name: String,
 
     pub show_debug: bool,
+    pub show_watch: bool,
 }
 
 impl GameState {
     pub async fn new() -> Self {
-        let level = Level::new("test").await;
+        let level = Level::new("0").await;
         let (current_world_name, _) = level.get_start_coords();
 
         let mut state = Self {
@@ -57,6 +58,7 @@ impl GameState {
             world_names: Vec::new(),
             current_world_name,
             show_debug: false,
+            show_watch: false,
         };
         state.reset_world();
         state

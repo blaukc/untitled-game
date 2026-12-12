@@ -22,7 +22,11 @@ pub fn draw_game(state: &State) {
     let current_world = GameState::get_world(&game_state.worlds, &game_state.current_world_name);
     let coords = player.coords(current_world);
 
-    let game_width = screen_width() - watch::WATCH_WIDTH;
+    let game_width = if game_state.show_watch {
+        screen_width() - watch::WATCH_WIDTH
+    } else {
+        screen_width()
+    };
     let game_height = screen_height();
 
     let camera = Camera2D {
@@ -42,5 +46,7 @@ pub fn draw_game(state: &State) {
     player.draw_at(coords);
     set_default_camera();
 
-    watch::draw_watch(game_state);
+    if game_state.show_watch {
+        watch::draw_watch(game_state);
+    }
 }

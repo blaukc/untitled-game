@@ -13,6 +13,11 @@ use tiled::{Layer, LayerTile, Loader, Map, Object, TileLayer};
 
 use crate::models::vec2f::{Vec2f, vec2f};
 
+enum Boundary {
+    Wall = 0,
+    Stair = 1,
+}
+
 pub struct Level {
     map: Map,
     texture: Texture2D,
@@ -20,7 +25,7 @@ pub struct Level {
 
 impl Level {
     const MAP_LAYER: &str = "map";
-    const WALLS_LAYER: &str = "walls";
+    const BOUNDARY_LAYER: &str = "boundary";
     const OBJECTS_LAYER: &str = "objects";
     const START_OBJECT: &str = "start";
     const END_OBJECT: &str = "end";
@@ -71,7 +76,7 @@ impl Level {
             .find_map(|group| {
                 group
                     .layers()
-                    .find(|layer| layer.name == Self::WALLS_LAYER)?
+                    .find(|layer| layer.name == Self::BOUNDARY_LAYER)?
                     .as_tile_layer()
             })
     }
@@ -115,7 +120,7 @@ impl Level {
 
         map_layer
             .get_tile(tiled_coords.x.round() as i32, tiled_coords.y.round() as i32)
-            .is_some()
+            .is_some_and(|tile| tile.id() == Boundary::Wall as u32)
     }
 
     fn add_wall_physics(&self, world: &mut PhysicsWorld, pos: Vec2f) {
@@ -139,7 +144,11 @@ impl Level {
 
         for y in 0..self.map.height {
             for x in 0..self.map.width {
-                if map_layer.get_tile(x as i32, y as i32).is_some() {
+                let is_wall = map_layer
+                    .get_tile(x as i32, y as i32)
+                    .is_some_and(|tile| tile.id() == Boundary::Wall as u32);
+
+                if is_wall {
                     self.add_wall_physics(world, vec2f(x as f32, y as f32) - center);
                 }
             }
