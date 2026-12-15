@@ -4,6 +4,7 @@ use rapier2d::prelude::*;
 
 use crate::constants::PIXELS_PER_TILE;
 use crate::models::entity::{EntityDirection, EntityState};
+use crate::models::level::Boundary;
 use crate::models::sprite::Sprite;
 use crate::models::vec2f::Vec2f;
 
@@ -14,6 +15,9 @@ const SHADOW_OFFSET_Y: f32 = -3.0 / PIXELS_PER_TILE;
 
 const PLAYER_SPEED: f32 = 10.0;
 const PLAYER_SCALE: f32 = 0.5;
+
+const STAIR_SPEED_MULTIPLIER: f32 = 0.6;
+const STAIR_SLOPE: f32 = 0.5;
 
 pub struct Player {
     body_handle: Option<RigidBodyHandle>,
@@ -98,6 +102,57 @@ impl Player {
 
         self.remove_world_physics(current_world);
         self.init_world_physics_at(next_world, pos);
+    }
+
+    pub fn current_boundary(&self, world: &PhysicsWorld) -> Option<Boundary> {
+        let collider_handle = self.collider_handle?;
+
+        world
+            .intersection_pairs_with(collider_handle)
+            .find_map(|(h1, c1, _, c2, intersecting)| {
+                if !intersecting {
+                    return None;
+                }
+
+                let other = if h1 == collider_handle { c2 } else { c1 };
+                if !other.is_sensor() {
+                    return None;
+                }
+
+                Boundary::from_repr(other.user_data as u32)
+            })
+    }
+
+    pub fn apply_boundary_effect(&self, world: &mut PhysicsWorld, boundary: Boundary) {
+        let Some(handle) = self.body_handle else {
+            return;
+        };
+        let Some(body) = world.bodies.get_mut(handle) else {
+            return;
+        };
+
+        let mut vel = body.linvel();
+
+        match boundary {
+            Boundary::Stair => {
+                vel = vel * STAIR_SPEED_MULTIPLIER;
+            }
+            Boundary::StairRight => {
+                vel = vel * STAIR_SPEED_MULTIPLIER;
+                if vel.x != 0.0 {
+                    vel.y = -vel.x * STAIR_SLOPE;
+                }
+            }
+            Boundary::StairLeft => {
+                vel = vel * STAIR_SPEED_MULTIPLIER;
+                if vel.x != 0.0 {
+                    vel.y = vel.x * STAIR_SLOPE;
+                }
+            }
+            Boundary::Wall => {}
+        }
+
+        body.set_linvel(vel, true);
     }
 
     fn update_sprite_movement(&mut self, dir: Vec2f, moving: bool) {

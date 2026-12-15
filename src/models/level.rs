@@ -9,13 +9,18 @@ use macroquad::{
     texture::{DrawTextureParams, FilterMode, Texture2D, draw_texture_ex, load_texture},
 };
 use rapier2d::prelude::*;
+use strum::FromRepr;
 use tiled::{Layer, LayerTile, Loader, Map, Object, TileLayer};
 
 use crate::models::vec2f::{Vec2f, vec2f};
 
-enum Boundary {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, FromRepr)]
+#[repr(u32)]
+pub enum Boundary {
     Wall = 0,
     Stair = 1,
+    StairRight = 2,
+    StairLeft = 3,
 }
 
 pub struct Level {
@@ -112,15 +117,24 @@ impl Level {
             .expect("Expected end object")
     }
 
-    pub fn is_coord_wall(&self, group_name: &str, coord: Vec2f) -> bool {
+    pub fn get_current_boundary(&self, group_name: &str, coord: Vec2f) -> Option<Boundary> {
         let Some(map_layer) = self.get_map_layer(&group_name) else {
-            return true;
+            return None;
         };
         let tiled_coords = coord + self.map_center_offset();
 
-        map_layer
-            .get_tile(tiled_coords.x.round() as i32, tiled_coords.y.round() as i32)
-            .is_some_and(|tile| tile.id() == Boundary::Wall as u32)
+        let Some(tile) =
+            map_layer.get_tile(tiled_coords.x.round() as i32, tiled_coords.y.round() as i32)
+        else {
+            return None;
+        };
+
+        Boundary::from_repr(tile.id())
+    }
+
+    pub fn is_coord_wall(&self, group_name: &str, coord: Vec2f) -> bool {
+        self.get_current_boundary(group_name, coord)
+            .is_some_and(|boundary| boundary == Boundary::Wall)
     }
 
     fn add_wall_physics(&self, world: &mut PhysicsWorld, pos: Vec2f) {
@@ -135,6 +149,15 @@ impl Level {
             .insert_with_parent(collider, body_handle, &mut world.bodies);
     }
 
+    fn add_stair_sensor(&self, world: &mut PhysicsWorld, pos: Vec2f, boundary: Boundary) {
+        let collider = ColliderBuilder::cuboid(0.5, 0.5)
+            .translation(pos.to_rapier())
+            .sensor(true)
+            .user_data(boundary as u128)
+            .build();
+        world.colliders.insert(collider);
+    }
+
     fn init_map_physics(&self, world: &mut PhysicsWorld, world_name: &str) {
         world.gravity = Vector::ZERO;
         let Some(TileLayer::Finite(map_layer)) = self.get_map_layer(&world_name) else {
@@ -144,12 +167,19 @@ impl Level {
 
         for y in 0..self.map.height {
             for x in 0..self.map.width {
-                let is_wall = map_layer
-                    .get_tile(x as i32, y as i32)
-                    .is_some_and(|tile| tile.id() == Boundary::Wall as u32);
+                let Some(tile) = map_layer.get_tile(x as i32, y as i32) else {
+                    continue;
+                };
+                let Some(boundary) = Boundary::from_repr(tile.id()) else {
+                    continue;
+                };
+                let pos = vec2f(x as f32, y as f32) - center;
 
-                if is_wall {
-                    self.add_wall_physics(world, vec2f(x as f32, y as f32) - center);
+                match boundary {
+                    Boundary::Wall => self.add_wall_physics(world, pos),
+                    Boundary::Stair | Boundary::StairRight | Boundary::StairLeft => {
+                        self.add_stair_sensor(world, pos, boundary);
+                    }
                 }
             }
         }

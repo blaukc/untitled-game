@@ -87,6 +87,11 @@ impl GameState {
         world.integration_parameters.dt = dt;
 
         self.player.update(&mut world);
+
+        if let Some(boundary) = self.player.current_boundary(world) {
+            self.player.apply_boundary_effect(world, boundary);
+        }
+
         world.step();
     }
 
