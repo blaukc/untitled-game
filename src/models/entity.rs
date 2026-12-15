@@ -9,9 +9,12 @@ use crate::constants::PIXELS_PER_TILE;
 use crate::models::vec2f::Vec2f;
 
 // Sprite sizes in tiles.
-const SHADOW_RADIUS_X: f32 = 11.0 / PIXELS_PER_TILE;
+const SHADOW_RADIUS_X: f32 = 16.0 / PIXELS_PER_TILE;
 const SHADOW_RADIUS_Y: f32 = 5.0 / PIXELS_PER_TILE;
 const SHADOW_OFFSET_Y: f32 = -3.0 / PIXELS_PER_TILE;
+
+const PLAYER_SPEED: f32 = 10.0;
+const PLAYER_SCALE: f32 = 0.5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Display, EnumString, AsRefStr)]
 #[strum(serialize_all = "lowercase")]
@@ -143,7 +146,6 @@ impl Player {
     }
 
     fn update_movement(&mut self, world: &mut PhysicsWorld) {
-        let speed = 7.0;
         let Some(handle) = self.body_handle else {
             return;
         };
@@ -166,7 +168,7 @@ impl Player {
         self.update_sprite_movement(dir, moving);
 
         let vel = if moving {
-            dir.to_rapier().normalize() * speed
+            dir.to_rapier().normalize() * PLAYER_SPEED
         } else {
             RapierVec2::ZERO
         };
@@ -190,8 +192,8 @@ impl Player {
             Color::new(0.0, 0.0, 0.0, 0.35),
         );
 
-        let width = self.sprite.frame_width();
-        let height = self.sprite.frame_height();
+        let width = self.sprite.frame_width() * PLAYER_SCALE;
+        let height = self.sprite.frame_height() * PLAYER_SCALE;
 
         draw_texture_ex(
             &self.sprite.texture,
