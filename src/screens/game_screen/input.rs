@@ -26,6 +26,7 @@ pub fn get_input_context() -> InputContext {
     let is_esc_pressed = is_key_pressed(KeyCode::Escape);
 
     InputContext {
+        dt: get_frame_time().min(0.05),
         player_move_unit_vector,
         player_attack_angle,
         is_esc_pressed,

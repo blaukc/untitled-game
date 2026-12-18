@@ -5,12 +5,6 @@ use serde::Deserialize;
 use crate::constants::PIXELS_PER_TILE;
 use crate::models::entity::{EntityDirection, EntityState};
 
-pub struct Sprite {
-    pub texture: Texture2D,
-    animation: AnimatedSprite,
-    animation_names: Vec<String>,
-}
-
 #[derive(Deserialize)]
 struct AsepriteSheet {
     frames: Vec<FrameData>,
@@ -43,7 +37,15 @@ struct FrameTag {
     from: usize,
     to: usize,
 }
+pub struct Sprite {
+    pub texture: Texture2D,
+    animated_sprite: AnimatedSprite,
+    animation_names: Vec<String>,
+    animations: Vec<Animation>,
+    elapsed: f32,
+}
 
+// Animation frames based on dt, if frame duration for an animation is <= 50ms, frames may be skipped because dt is clamped to 0.05.
 impl Sprite {
     pub async fn new(name: &str) -> Self {
         let png_path = format!("assets/sprites/{name}/{name}.png");
@@ -76,7 +78,7 @@ impl Sprite {
             })
             .collect();
 
-        let animation = AnimatedSprite::new(tile_width, tile_height, &animations, true);
+        let animated_sprite = AnimatedSprite::new(tile_width, tile_height, &animations, true);
         let animation_names = sheet
             .meta
             .frame_tags
@@ -86,13 +88,42 @@ impl Sprite {
 
         Self {
             texture,
-            animation,
+            animated_sprite,
             animation_names,
+            animations,
+            elapsed: 0.0,
         }
     }
 
-    pub fn update_animation(&mut self) {
-        self.animation.update();
+    fn current_animation_frames(&self) -> u32 {
+        self.animations[self.animated_sprite.current_animation()].frames
+    }
+
+    fn current_animation_fps(&self) -> u32 {
+        self.animations[self.animated_sprite.current_animation()].fps
+    }
+
+    fn current_animation_duration(&self) -> u32 {
+        self.current_animation_frames() * self.current_animation_fps()
+    }
+
+    pub fn is_animation_finished(&self, dt: f32) -> bool {
+        self.elapsed + dt > self.current_animation_duration() as f32
+    }
+
+    pub fn update_animation(&mut self, state: EntityState, direction: EntityDirection, dt: f32) {
+        let idx = self.get_animation_idx(state, direction);
+        if idx != self.animated_sprite.current_animation() {
+            self.animated_sprite.set_animation(idx);
+            self.animated_sprite.set_frame(0);
+            self.elapsed = 0.0;
+        } else {
+            self.elapsed += dt;
+            let next_frame = (self.elapsed * self.current_animation_fps() as f32).floor() as u32;
+            self.animated_sprite.set_frame(next_frame);
+
+            self.elapsed %= self.current_animation_duration() as f32
+        }
     }
 
     fn get_animation_idx(&self, state: EntityState, direction: EntityDirection) -> usize {
@@ -111,12 +142,16 @@ impl Sprite {
     }
 
     pub fn set_animation(&mut self, state: EntityState, direction: EntityDirection) {
-        self.animation
-            .set_animation(self.get_animation_idx(state, direction));
+        let idx = self.get_animation_idx(state, direction);
+        if idx != self.animated_sprite.current_animation() {
+            self.animated_sprite.set_animation(idx);
+            self.animated_sprite.set_frame(0);
+            self.elapsed = 0.0;
+        }
     }
 
     pub fn frame(&self) -> AnimationFrame {
-        self.animation.frame()
+        self.animated_sprite.frame()
     }
 
     pub fn frame_width(&self) -> f32 {

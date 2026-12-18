@@ -156,7 +156,7 @@ impl Player {
         body.set_linvel(vel, true);
     }
 
-    fn update_sprite_movement(&mut self, dir: Vec2f, moving: bool) {
+    fn update_sprite_movement(&mut self, dir: Vec2f) {
         if dir.x > 0.0 {
             self.direction = EntityDirection::E;
         } else if dir.x < 0.0 {
@@ -166,54 +166,53 @@ impl Player {
         } else if dir.y > 0.0 {
             self.direction = EntityDirection::S;
         }
-
-        self.state = if moving {
-            EntityState::Run
-        } else {
-            EntityState::Idle
-        };
-
-        self.sprite.set_animation(self.state, self.direction);
     }
 
-    fn update_movement(&mut self, input_ctx: InputContext, world: &mut PhysicsWorld) {
+    fn handle_movement(&mut self, input_ctx: &InputContext, world: &mut PhysicsWorld, speed: f32) {
         let Some(handle) = self.body_handle else {
             return;
         };
 
         let player_dir = input_ctx.player_move_unit_vector;
-        let moving = player_dir != Vec2f::ZERO;
+        self.update_sprite_movement(player_dir);
 
-        if moving {
-            self.update_sprite_movement(player_dir, moving);
-        }
-
-        let vel = if moving {
-            player_dir.to_rapier().normalize() * PLAYER_SPEED
-        } else {
-            RapierVec2::ZERO
-        };
+        let vel = player_dir.to_rapier().normalize() * speed;
         if let Some(body) = world.bodies.get_mut(handle) {
             body.set_linvel(RapierVec2::new(vel.x, vel.y), true);
         }
     }
 
-    fn update_action(&mut self, world: &mut PhysicsWorld) {
-        if is_mouse_button_pressed(MouseButton::Left) {
-            // let mouse = mouse_position_local();
-            // self.direction = match mouse.y.atan2(mouse.x) {
+    pub fn update(&mut self, input_ctx: &InputContext, world: &mut PhysicsWorld) {
+        // Player state machine
+        let next_state = if input_ctx.player_attack_angle.is_some() {
+            EntityState::Basic
+        } else if input_ctx.player_move_unit_vector != Vec2f::ZERO {
+            EntityState::Run
+        } else {
+            EntityState::Idle
+        };
 
-            // }
-            self.state = EntityState::Basic;
-            self.direction = EntityDirection::E;
-            self.sprite.set_animation(self.state, self.direction)
+        // Update state
+        self.state = match self.state {
+            EntityState::Idle | EntityState::Run => next_state,
+            EntityState::Basic => {
+                if self.sprite.is_animation_finished(input_ctx.dt) {
+                    next_state
+                } else {
+                    EntityState::Basic
+                }
+            }
+        };
+
+        // Perform current actions
+        match self.state {
+            EntityState::Idle => self.handle_movement(&input_ctx, world, 0.0),
+            EntityState::Run => self.handle_movement(&input_ctx, world, PLAYER_SPEED),
+            EntityState::Basic => self.direction = EntityDirection::E,
         }
-    }
 
-    pub fn update(&mut self, input_ctx: InputContext, world: &mut PhysicsWorld) {
-        self.update_movement(input_ctx, world);
-        self.update_action(world);
-        self.sprite.update_animation();
+        self.sprite
+            .update_animation(self.state, self.direction, input_ctx.dt);
     }
 
     pub fn draw_at(&self, pos: Vec2f) {

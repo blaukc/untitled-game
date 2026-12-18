@@ -83,11 +83,11 @@ impl GameState {
             .unwrap_or_else(|| panic!("World {world_name} not found."))
     }
 
-    fn step_physics(&mut self, input_ctx: InputContext, dt: f32) {
+    fn step_physics(&mut self, input_ctx: &InputContext) {
         let mut world = Self::get_world_mut(&mut self.worlds, &self.current_world_name);
-        world.integration_parameters.dt = dt;
+        world.integration_parameters.dt = input_ctx.dt;
 
-        self.player.update(input_ctx, &mut world);
+        self.player.update(&input_ctx, &mut world);
 
         if let Some(boundary) = self.player.current_boundary(world) {
             self.player.apply_boundary_effect(world, boundary);
@@ -149,11 +149,9 @@ impl GameState {
         }
     }
 
-    pub fn update_player(&mut self, input_ctx: InputContext) {
-        let dt = get_frame_time().min(0.05);
-
+    pub fn update_player(&mut self, input_ctx: &InputContext) {
         self.change_world();
-        self.step_physics(input_ctx, dt);
+        self.step_physics(input_ctx);
         self.check_end_transition();
     }
 

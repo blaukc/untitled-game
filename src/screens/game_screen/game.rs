@@ -7,7 +7,7 @@ use macroquad::prelude::*;
 
 mod watch;
 
-pub fn update_game(state: &mut State, input_ctx: InputContext) {
+pub fn update_game(state: &mut State, input_ctx: &InputContext) {
     let game_state = &mut state.game;
     if game_state.status != GameStatus::Playing {
         return;
