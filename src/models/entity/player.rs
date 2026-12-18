@@ -10,11 +10,12 @@ use crate::models::sprite::Sprite;
 use crate::models::vec2f::Vec2f;
 
 // Sprite sizes in tiles.
-const SHADOW_RADIUS_X: f32 = 16.0 / PIXELS_PER_TILE;
-const SHADOW_RADIUS_Y: f32 = 5.0 / PIXELS_PER_TILE;
+const SHADOW_RADIUS_X: f32 = 18.0 / PIXELS_PER_TILE;
+const SHADOW_RADIUS_Y: f32 = 7.0 / PIXELS_PER_TILE;
 const SHADOW_OFFSET_Y: f32 = -3.0 / PIXELS_PER_TILE;
 
 const PLAYER_SPEED: f32 = 10.0;
+const ATTACK_DASH_SPEED: f32 = 20.0;
 const PLAYER_SCALE: f32 = 0.5;
 
 const STAIR_SPEED_MULTIPLIER: f32 = 0.6;
@@ -23,9 +24,12 @@ const STAIR_SLOPE: f32 = 0.5;
 pub struct Player {
     body_handle: Option<RigidBodyHandle>,
     collider_handle: Option<ColliderHandle>,
+
     sprite: Sprite,
     direction: EntityDirection,
     state: EntityState,
+
+    action_angle: Vec2f,
 }
 
 impl Player {
@@ -36,6 +40,7 @@ impl Player {
             sprite: Sprite::new("player").await,
             direction: EntityDirection::S,
             state: EntityState::Idle,
+            action_angle: Vec2f::ZERO,
         }
     }
 
@@ -156,7 +161,7 @@ impl Player {
         body.set_linvel(vel, true);
     }
 
-    fn handle_idle(&mut self, input_ctx: &InputContext, world: &mut PhysicsWorld) {
+    fn handle_idle(&mut self, world: &mut PhysicsWorld) {
         let Some(handle) = self.body_handle else {
             return;
         };
@@ -178,17 +183,30 @@ impl Player {
         }
     }
 
-    fn handle_movement(&mut self, input_ctx: &InputContext, world: &mut PhysicsWorld, speed: f32) {
+    fn handle_movement(&mut self, direction: Vec2f, world: &mut PhysicsWorld, speed: f32) {
         let Some(handle) = self.body_handle else {
             return;
         };
 
-        let player_dir = input_ctx.player_move_unit_vector;
-        self.update_sprite_direction(player_dir);
+        self.update_sprite_direction(direction);
 
-        let vel = player_dir.to_rapier().normalize_or_zero() * speed;
+        let vel = direction.to_rapier().normalize_or_zero() * speed;
         if let Some(body) = world.bodies.get_mut(handle) {
             body.set_linvel(RapierVec2::new(vel.x, vel.y), true);
+        }
+    }
+
+    fn handle_attack(&mut self, attack_angle: Option<f32>, world: &mut PhysicsWorld) {
+        if let Some(angle) = attack_angle {
+            let direction = Vec2f::new(angle.cos(), angle.sin());
+            self.action_angle = direction;
+            self.update_sprite_direction(direction);
+        }
+
+        match self.sprite.get_current_frame() {
+            0..2 => self.handle_movement(self.action_angle, world, PLAYER_SPEED),
+            2 => self.handle_movement(self.action_angle, world, ATTACK_DASH_SPEED),
+            _ => self.handle_idle(world),
         }
     }
 
@@ -216,9 +234,11 @@ impl Player {
 
         // Perform current actions
         match self.state {
-            EntityState::Idle => self.handle_idle(&input_ctx, world),
-            EntityState::Run => self.handle_movement(&input_ctx, world, PLAYER_SPEED),
-            EntityState::Basic => self.direction = EntityDirection::E,
+            EntityState::Idle => self.handle_idle(world),
+            EntityState::Run => {
+                self.handle_movement(input_ctx.player_move_unit_vector, world, PLAYER_SPEED)
+            }
+            EntityState::Basic => self.handle_attack(input_ctx.player_attack_angle, world),
         }
 
         self.sprite

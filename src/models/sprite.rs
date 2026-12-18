@@ -96,20 +96,28 @@ impl Sprite {
         }
     }
 
-    fn current_animation_frames(&self) -> u32 {
+    fn get_current_total_frames(&self) -> u32 {
         self.animations[self.animated_sprite.current_animation()].frames
     }
 
-    fn current_animation_fps(&self) -> u32 {
+    fn get_current_fps(&self) -> u32 {
         self.animations[self.animated_sprite.current_animation()].fps
     }
 
-    fn current_animation_duration(&self) -> f32 {
-        self.current_animation_frames() as f32 / self.current_animation_fps() as f32
+    fn get_current_animation_duration(&self) -> f32 {
+        self.get_current_total_frames() as f32 / self.get_current_fps() as f32
     }
 
     pub fn is_animation_finished(&self, dt: f32) -> bool {
-        self.elapsed + dt > self.current_animation_duration()
+        self.elapsed + dt > self.get_current_animation_duration()
+    }
+
+    fn get_frame(&self, time_elapsed: f32) -> u32 {
+        time_elapsed.floor() as u32
+    }
+
+    pub fn get_current_frame(&self) -> u32 {
+        self.get_frame(self.elapsed * self.get_current_fps() as f32)
     }
 
     fn get_animation_idx(&self, state: EntityState, direction: EntityDirection) -> usize {
@@ -134,11 +142,10 @@ impl Sprite {
             self.animated_sprite.set_frame(0);
             self.elapsed = 0.0;
         } else {
-            self.elapsed += dt;
-            let next_frame = (self.elapsed * self.current_animation_fps() as f32).floor() as u32;
+            self.elapsed = (self.elapsed + dt) % self.get_current_animation_duration();
+            let next_frame = self.get_frame(self.elapsed * self.get_current_fps() as f32)
+                % self.get_current_total_frames();
             self.animated_sprite.set_frame(next_frame);
-
-            self.elapsed %= self.current_animation_duration()
         }
     }
 
