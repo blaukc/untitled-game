@@ -37,6 +37,7 @@ struct FrameTag {
     from: usize,
     to: usize,
 }
+
 pub struct Sprite {
     pub texture: Texture2D,
     animated_sprite: AnimatedSprite,
@@ -103,27 +104,12 @@ impl Sprite {
         self.animations[self.animated_sprite.current_animation()].fps
     }
 
-    fn current_animation_duration(&self) -> u32 {
-        self.current_animation_frames() * self.current_animation_fps()
+    fn current_animation_duration(&self) -> f32 {
+        self.current_animation_frames() as f32 / self.current_animation_fps() as f32
     }
 
     pub fn is_animation_finished(&self, dt: f32) -> bool {
-        self.elapsed + dt > self.current_animation_duration() as f32
-    }
-
-    pub fn update_animation(&mut self, state: EntityState, direction: EntityDirection, dt: f32) {
-        let idx = self.get_animation_idx(state, direction);
-        if idx != self.animated_sprite.current_animation() {
-            self.animated_sprite.set_animation(idx);
-            self.animated_sprite.set_frame(0);
-            self.elapsed = 0.0;
-        } else {
-            self.elapsed += dt;
-            let next_frame = (self.elapsed * self.current_animation_fps() as f32).floor() as u32;
-            self.animated_sprite.set_frame(next_frame);
-
-            self.elapsed %= self.current_animation_duration() as f32
-        }
+        self.elapsed + dt > self.current_animation_duration()
     }
 
     fn get_animation_idx(&self, state: EntityState, direction: EntityDirection) -> usize {
@@ -141,12 +127,18 @@ impl Sprite {
         0
     }
 
-    pub fn set_animation(&mut self, state: EntityState, direction: EntityDirection) {
+    pub fn update_animation(&mut self, state: EntityState, direction: EntityDirection, dt: f32) {
         let idx = self.get_animation_idx(state, direction);
         if idx != self.animated_sprite.current_animation() {
             self.animated_sprite.set_animation(idx);
             self.animated_sprite.set_frame(0);
             self.elapsed = 0.0;
+        } else {
+            self.elapsed += dt;
+            let next_frame = (self.elapsed * self.current_animation_fps() as f32).floor() as u32;
+            self.animated_sprite.set_frame(next_frame);
+
+            self.elapsed %= self.current_animation_duration()
         }
     }
 
