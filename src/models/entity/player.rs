@@ -156,7 +156,17 @@ impl Player {
         body.set_linvel(vel, true);
     }
 
-    fn update_sprite_movement(&mut self, dir: Vec2f) {
+    fn handle_idle(&mut self, input_ctx: &InputContext, world: &mut PhysicsWorld) {
+        let Some(handle) = self.body_handle else {
+            return;
+        };
+
+        if let Some(body) = world.bodies.get_mut(handle) {
+            body.set_linvel(RapierVec2::ZERO, true);
+        }
+    }
+
+    fn update_sprite_direction(&mut self, dir: Vec2f) {
         if dir.x > 0.0 {
             self.direction = EntityDirection::E;
         } else if dir.x < 0.0 {
@@ -174,9 +184,9 @@ impl Player {
         };
 
         let player_dir = input_ctx.player_move_unit_vector;
-        self.update_sprite_movement(player_dir);
+        self.update_sprite_direction(player_dir);
 
-        let vel = player_dir.to_rapier().normalize() * speed;
+        let vel = player_dir.to_rapier().normalize_or_zero() * speed;
         if let Some(body) = world.bodies.get_mut(handle) {
             body.set_linvel(RapierVec2::new(vel.x, vel.y), true);
         }
@@ -206,7 +216,7 @@ impl Player {
 
         // Perform current actions
         match self.state {
-            EntityState::Idle => self.handle_movement(&input_ctx, world, 0.0),
+            EntityState::Idle => self.handle_idle(&input_ctx, world),
             EntityState::Run => self.handle_movement(&input_ctx, world, PLAYER_SPEED),
             EntityState::Basic => self.direction = EntityDirection::E,
         }
