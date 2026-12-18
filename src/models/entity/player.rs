@@ -3,6 +3,7 @@ use rapier2d::math::Vec2 as RapierVec2;
 use rapier2d::prelude::*;
 
 use crate::constants::PIXELS_PER_TILE;
+use crate::models::context::InputContext;
 use crate::models::entity::{EntityDirection, EntityState};
 use crate::models::level::Boundary;
 use crate::models::sprite::Sprite;
@@ -156,22 +157,14 @@ impl Player {
     }
 
     fn update_sprite_movement(&mut self, dir: Vec2f, moving: bool) {
-        if dir.x > 0.0 && dir.y > 0.0 {
-            self.direction = EntityDirection::SE;
-        } else if dir.x < 0.0 && dir.y > 0.0 {
-            self.direction = EntityDirection::SW;
-        } else if dir.x > 0.0 && dir.y < 0.0 {
-            self.direction = EntityDirection::NE;
-        } else if dir.x < 0.0 && dir.y < 0.0 {
-            self.direction = EntityDirection::NW;
-        } else if dir.x == 0.0 && dir.y < 0.0 {
-            self.direction = EntityDirection::N;
-        } else if dir.x == 0.0 && dir.y > 0.0 {
-            self.direction = EntityDirection::S;
-        } else if dir.x > 0.0 && dir.y == 0.0 {
+        if dir.x > 0.0 {
             self.direction = EntityDirection::E;
-        } else if dir.x < 0.0 && dir.y == 0.0 {
+        } else if dir.x < 0.0 {
             self.direction = EntityDirection::W;
+        } else if dir.y < 0.0 {
+            self.direction = EntityDirection::N;
+        } else if dir.y > 0.0 {
+            self.direction = EntityDirection::S;
         }
 
         self.state = if moving {
@@ -183,30 +176,20 @@ impl Player {
         self.sprite.set_animation(self.state, self.direction);
     }
 
-    fn update_movement(&mut self, world: &mut PhysicsWorld) {
+    fn update_movement(&mut self, input_ctx: InputContext, world: &mut PhysicsWorld) {
         let Some(handle) = self.body_handle else {
             return;
         };
 
-        let mut dir = Vec2f::ZERO;
-        if is_key_down(KeyCode::D) || is_key_down(KeyCode::Right) {
-            dir.x += 1.0;
-        }
-        if is_key_down(KeyCode::A) || is_key_down(KeyCode::Left) {
-            dir.x -= 1.0;
-        }
-        if is_key_down(KeyCode::S) || is_key_down(KeyCode::Down) {
-            dir.y += 1.0;
-        }
-        if is_key_down(KeyCode::W) || is_key_down(KeyCode::Up) {
-            dir.y -= 1.0;
-        }
-        let moving = dir != Vec2f::ZERO;
+        let player_dir = input_ctx.player_move_unit_vector;
+        let moving = player_dir != Vec2f::ZERO;
 
-        self.update_sprite_movement(dir, moving);
+        if moving {
+            self.update_sprite_movement(player_dir, moving);
+        }
 
         let vel = if moving {
-            dir.to_rapier().normalize() * PLAYER_SPEED
+            player_dir.to_rapier().normalize() * PLAYER_SPEED
         } else {
             RapierVec2::ZERO
         };
@@ -215,8 +198,21 @@ impl Player {
         }
     }
 
-    pub fn update(&mut self, world: &mut PhysicsWorld) {
-        self.update_movement(world);
+    fn update_action(&mut self, world: &mut PhysicsWorld) {
+        if is_mouse_button_pressed(MouseButton::Left) {
+            // let mouse = mouse_position_local();
+            // self.direction = match mouse.y.atan2(mouse.x) {
+
+            // }
+            self.state = EntityState::Basic;
+            self.direction = EntityDirection::E;
+            self.sprite.set_animation(self.state, self.direction)
+        }
+    }
+
+    pub fn update(&mut self, input_ctx: InputContext, world: &mut PhysicsWorld) {
+        self.update_movement(input_ctx, world);
+        self.update_action(world);
         self.sprite.update_animation();
     }
 

@@ -1,3 +1,4 @@
+pub mod context;
 pub mod entity;
 pub mod level;
 pub mod sprite;

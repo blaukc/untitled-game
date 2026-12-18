@@ -8,13 +8,9 @@ use strum::{AsRefStr, Display, EnumString};
 #[strum(serialize_all = "lowercase")]
 pub enum EntityDirection {
     N,
-    NE,
     E,
-    SE,
     S,
-    SW,
     W,
-    NW,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Display, EnumString, AsRefStr)]
@@ -22,5 +18,5 @@ pub enum EntityDirection {
 pub enum EntityState {
     Idle,
     Run,
-    Attack,
+    Basic,
 }

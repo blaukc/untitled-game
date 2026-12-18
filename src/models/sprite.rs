@@ -96,31 +96,15 @@ impl Sprite {
     }
 
     fn get_animation_idx(&self, state: EntityState, direction: EntityDirection) -> usize {
-        // fallback to a cardinal direction if not found
-        let candidates: &[EntityDirection] = match direction {
-            EntityDirection::N => &[EntityDirection::N],
-            EntityDirection::NE => &[EntityDirection::NE, EntityDirection::E],
-            EntityDirection::E => &[EntityDirection::E],
-            EntityDirection::SE => &[EntityDirection::SE, EntityDirection::E],
-            EntityDirection::S => &[EntityDirection::S],
-            EntityDirection::SW => &[EntityDirection::SW, EntityDirection::W],
-            EntityDirection::W => &[EntityDirection::W],
-            EntityDirection::NW => &[EntityDirection::NW, EntityDirection::W],
-        };
-
-        for direction in candidates {
-            let name = format!("{state}_{direction}");
-            if let Some(idx) = self.animation_names.iter().position(|n| n == &name) {
-                return idx;
-            }
+        let name = format!("{state}_{direction}");
+        if let Some(idx) = self.animation_names.iter().position(|n| n == &name) {
+            return idx;
         }
 
         // fallback to idle
-        for direction in candidates {
-            let name = format!("{}_{}", EntityState::Idle, direction);
-            if let Some(idx) = self.animation_names.iter().position(|n| n == &name) {
-                return idx;
-            }
+        let name = format!("{}_{}", EntityState::Idle, direction);
+        if let Some(idx) = self.animation_names.iter().position(|n| n == &name) {
+            return idx;
         }
 
         0

@@ -1,4 +1,5 @@
 use crate::constants::{CAMERA_TILT_DEGREES, PIXELS_PER_TILE};
+use crate::models::context::InputContext;
 use crate::models::state::State;
 use crate::models::state::{GameState, GameStatus};
 
@@ -6,13 +7,13 @@ use macroquad::prelude::*;
 
 mod watch;
 
-pub fn update_game(state: &mut State) {
+pub fn update_game(state: &mut State, input_ctx: InputContext) {
     let game_state = &mut state.game;
     if game_state.status != GameStatus::Playing {
         return;
     }
 
-    game_state.update_player();
+    game_state.update_player(input_ctx);
 }
 
 pub fn draw_game(state: &State) {
