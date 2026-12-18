@@ -8,7 +8,7 @@ mod screens;
 
 fn window_conf() -> Conf {
     Conf {
-        window_title: "Time Travellers".to_owned(),
+        window_title: "Untitled Game".to_owned(),
         window_width: SCREEN_WIDTH as i32,
         window_height: SCREEN_HEIGHT as i32,
         window_resizable: true,
