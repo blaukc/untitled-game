@@ -5,6 +5,7 @@ use rapier2d::pipeline::PhysicsWorld;
 
 use crate::constants::END_TOLERANCE;
 use crate::models::context::InputContext;
+use crate::models::entity::player::Player;
 use crate::models::entity::*;
 use crate::models::level::*;
 

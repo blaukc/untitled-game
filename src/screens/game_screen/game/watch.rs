@@ -1,4 +1,5 @@
 use crate::constants::PIXELS_PER_TILE;
+use crate::models::entity::HasEntity;
 use crate::models::state::GameState;
 use crate::models::vec2f::Vec2f;
 

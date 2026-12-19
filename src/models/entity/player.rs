@@ -1,10 +1,9 @@
 use macroquad::prelude::*;
-use rapier2d::math::Vec2 as RapierVec2;
-use rapier2d::prelude::*;
+use rapier2d::pipeline::PhysicsWorld;
 
 use crate::constants::PIXELS_PER_TILE;
 use crate::models::context::InputContext;
-use crate::models::entity::{EntityDirection, EntityState};
+use crate::models::entity::{Entity, EntityDirection, EntityState, HasEntity};
 use crate::models::level::Boundary;
 use crate::models::sprite::Sprite;
 use crate::models::vec2f::Vec2f;
@@ -22,8 +21,7 @@ const STAIR_SPEED_MULTIPLIER: f32 = 0.6;
 const STAIR_SLOPE: f32 = 0.5;
 
 pub struct Player {
-    body_handle: Option<RigidBodyHandle>,
-    collider_handle: Option<ColliderHandle>,
+    entity: Entity,
 
     sprite: Sprite,
     direction: EntityDirection,
@@ -32,71 +30,25 @@ pub struct Player {
     action_angle: Vec2f,
 }
 
+impl HasEntity for Player {
+    fn entity(&self) -> &Entity {
+        &self.entity
+    }
+
+    fn entity_mut(&mut self) -> &mut Entity {
+        &mut self.entity
+    }
+}
+
 impl Player {
     pub async fn new() -> Self {
         Self {
-            body_handle: None,
-            collider_handle: None,
+            entity: Entity::new(),
             sprite: Sprite::new("player").await,
             direction: EntityDirection::S,
             state: EntityState::Idle,
             action_angle: Vec2f::ZERO,
         }
-    }
-
-    pub fn set_coords(&mut self, pos: Vec2f, world: &mut PhysicsWorld) {
-        let Some(handle) = self.body_handle else {
-            return;
-        };
-
-        if let Some(body) = world.bodies.get_mut(handle) {
-            body.set_translation(pos.to_rapier(), true);
-            body.set_linvel(RapierVec2::ZERO, true);
-        }
-    }
-
-    pub fn coords(&self, world: &PhysicsWorld) -> Vec2f {
-        let Some(handle) = self.body_handle else {
-            return Vec2f::ZERO;
-        };
-
-        let Some(body) = world.bodies.get(handle) else {
-            return Vec2f::ZERO;
-        };
-
-        let center = body.translation();
-        Vec2f::new(center.x, center.y)
-    }
-
-    pub fn init_world_physics_at(&mut self, world: &mut PhysicsWorld, pos: Vec2f) {
-        let body = RigidBodyBuilder::dynamic()
-            .translation(Vec2f::ZERO.to_rapier())
-            .lock_rotations()
-            .build();
-        let body_handle = world.bodies.insert(body);
-
-        let collider = ColliderBuilder::round_cuboid(0.20, 0.12, 0.05)
-            .friction(0.0)
-            .build();
-        let collider_handle =
-            world
-                .colliders
-                .insert_with_parent(collider, body_handle, &mut world.bodies);
-
-        self.body_handle = Some(body_handle);
-        self.collider_handle = Some(collider_handle);
-
-        self.set_coords(pos, world);
-    }
-
-    fn remove_world_physics(&mut self, world: &mut PhysicsWorld) {
-        if let Some(handle) = self.body_handle.take() {
-            let _ = world.remove_body(handle);
-        } else if let Some(handle) = self.collider_handle.take() {
-            let _ = world.remove_collider(handle);
-        }
-
-        self.collider_handle = None;
     }
 
     pub fn transfer_world_physics(
@@ -111,33 +63,18 @@ impl Player {
     }
 
     pub fn current_boundary(&self, world: &PhysicsWorld) -> Option<Boundary> {
-        let collider_handle = self.collider_handle?;
-
-        world
-            .intersection_pairs_with(collider_handle)
-            .find_map(|(h1, c1, _, c2, intersecting)| {
-                if !intersecting {
+        self.get_intersecting_colliders(world)
+            .find_map(|other_collider| {
+                if !other_collider.is_sensor() {
                     return None;
                 }
 
-                let other = if h1 == collider_handle { c2 } else { c1 };
-                if !other.is_sensor() {
-                    return None;
-                }
-
-                Boundary::from_repr(other.user_data as u32)
+                Boundary::from_repr(other_collider.user_data as u32)
             })
     }
 
-    pub fn apply_boundary_effect(&self, world: &mut PhysicsWorld, boundary: Boundary) {
-        let Some(handle) = self.body_handle else {
-            return;
-        };
-        let Some(body) = world.bodies.get_mut(handle) else {
-            return;
-        };
-
-        let mut vel = body.linvel();
+    pub fn apply_boundary_effect(&mut self, world: &mut PhysicsWorld, boundary: Boundary) {
+        let mut vel = self.get_velocity(world);
 
         match boundary {
             Boundary::Stair => {
@@ -158,17 +95,11 @@ impl Player {
             Boundary::Wall => {}
         }
 
-        body.set_linvel(vel, true);
+        self.set_velocity(world, vel);
     }
 
     fn handle_idle(&mut self, world: &mut PhysicsWorld) {
-        let Some(handle) = self.body_handle else {
-            return;
-        };
-
-        if let Some(body) = world.bodies.get_mut(handle) {
-            body.set_linvel(RapierVec2::ZERO, true);
-        }
+        self.set_velocity(world, Vec2f::ZERO);
     }
 
     fn update_sprite_direction(&mut self, dir: Vec2f) {
@@ -183,17 +114,9 @@ impl Player {
         }
     }
 
-    fn handle_movement(&mut self, direction: Vec2f, world: &mut PhysicsWorld, speed: f32) {
-        let Some(handle) = self.body_handle else {
-            return;
-        };
-
+    fn handle_movement(&mut self, world: &mut PhysicsWorld, direction: Vec2f, speed: f32) {
         self.update_sprite_direction(direction);
-
-        let vel = direction.to_rapier().normalize_or_zero() * speed;
-        if let Some(body) = world.bodies.get_mut(handle) {
-            body.set_linvel(RapierVec2::new(vel.x, vel.y), true);
-        }
+        self.set_velocity(world, direction.normalize_or_zero() * speed);
     }
 
     fn handle_attack(&mut self, attack_angle: Option<f32>, world: &mut PhysicsWorld) {
@@ -204,8 +127,8 @@ impl Player {
         }
 
         match self.sprite.get_current_frame() {
-            0..2 => self.handle_movement(self.action_angle, world, PLAYER_SPEED),
-            2 => self.handle_movement(self.action_angle, world, ATTACK_DASH_SPEED),
+            0..2 => self.handle_movement(world, self.action_angle, PLAYER_SPEED),
+            2 => self.handle_movement(world, self.action_angle, ATTACK_DASH_SPEED),
             _ => self.handle_idle(world),
         }
     }
@@ -236,7 +159,7 @@ impl Player {
         match self.state {
             EntityState::Idle => self.handle_idle(world),
             EntityState::Run => {
-                self.handle_movement(input_ctx.player_move_unit_vector, world, PLAYER_SPEED)
+                self.handle_movement(world, input_ctx.player_move_unit_vector, PLAYER_SPEED)
             }
             EntityState::Basic => self.handle_attack(input_ctx.player_attack_angle, world),
         }

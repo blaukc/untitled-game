@@ -1,4 +1,7 @@
-use crate::models::state::{GameState, State};
+use crate::models::{
+    entity::HasEntity,
+    state::{GameState, State},
+};
 
 use macroquad::prelude::*;
 

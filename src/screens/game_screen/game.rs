@@ -1,5 +1,6 @@
 use crate::constants::{CAMERA_TILT_DEGREES, PIXELS_PER_TILE};
 use crate::models::context::InputContext;
+use crate::models::entity::HasEntity;
 use crate::models::state::State;
 use crate::models::state::{GameState, GameStatus};
 

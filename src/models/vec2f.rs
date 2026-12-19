@@ -17,8 +17,24 @@ impl Vec2f {
     }
 
     #[inline]
+    pub const fn from_rapier(vec: RapierVec2) -> Self {
+        Self { x: vec.x, y: vec.y }
+    }
+
+    #[inline]
+    pub const fn from_mq(vec: MqVec2) -> Self {
+        Self { x: vec.x, y: vec.y }
+    }
+
+    #[inline]
     pub fn length(self) -> f32 {
         (self.x * self.x + self.y * self.y).sqrt()
+    }
+
+    #[inline]
+    pub fn normalize_or_zero(self) -> Self {
+        let len = self.length();
+        if len > 0.0 { self / len } else { Self::ZERO }
     }
 
     #[inline]
