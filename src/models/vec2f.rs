@@ -2,6 +2,8 @@ use macroquad::math::Vec2 as MqVec2;
 use rapier2d::math::Vec2 as RapierVec2;
 use std::ops::{Add, Div, Mul, Sub};
 
+pub type Vec2fOp = fn(Vec2f) -> Vec2f;
+
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Vec2f {
     pub x: f32,

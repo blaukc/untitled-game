@@ -7,6 +7,7 @@ use crate::constants::END_TOLERANCE;
 use crate::models::context::InputContext;
 use crate::models::entity::player::Player;
 use crate::models::entity::*;
+use crate::models::level::boundary::get_boundary_effects;
 use crate::models::level::*;
 
 pub enum Screen {
@@ -38,10 +39,12 @@ pub enum GameStatus {
 pub struct GameState {
     pub level: Level,
     pub status: GameStatus,
-    pub player: Player,
     pub worlds: HashMap<String, PhysicsWorld>,
     pub world_names: Vec<String>,
     pub current_world_name: String,
+
+    pub player: Player,
+    pub npcs: Vec<Npc>,
 
     pub show_debug: bool,
     pub show_watch: bool,
@@ -55,10 +58,11 @@ impl GameState {
         let mut state = Self {
             level,
             status: GameStatus::Playing,
-            player: Player::new().await,
             worlds: HashMap::new(),
             world_names: Vec::new(),
             current_world_name,
+            player: Player::new().await,
+            npcs: Vec::new(),
             show_debug: false,
             show_watch: false,
         };
@@ -90,8 +94,9 @@ impl GameState {
 
         self.player.update(&input_ctx, &mut world);
 
-        if let Some(boundary) = self.player.current_boundary(world) {
-            self.player.apply_boundary_effect(world, boundary);
+        if let Some(boundary) = self.player.get_current_boundary(world) {
+            self.player
+                .apply_entity_effects(&get_boundary_effects(&boundary), world);
         }
 
         world.step();

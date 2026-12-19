@@ -6,7 +6,11 @@ pub mod player;
 
 use strum::{AsRefStr, Display, EnumString};
 
-use crate::models::vec2f::Vec2f;
+use crate::models::{
+    entity::enemy::Enemy,
+    level::boundary::Boundary,
+    vec2f::{Vec2f, Vec2fOp},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Display, EnumString, AsRefStr)]
 #[strum(serialize_all = "lowercase")]
@@ -23,6 +27,10 @@ pub enum EntityState {
     Idle,
     Run,
     Basic,
+}
+
+pub struct EntityEffects {
+    pub velocity_ops: Vec<Vec2fOp>,
 }
 
 pub struct Entity {
@@ -114,7 +122,7 @@ impl Entity {
         }
     }
 
-    pub fn get_intersecting_colliders<'a>(
+    fn get_intersecting_colliders<'a>(
         &self,
         world: &'a PhysicsWorld,
     ) -> impl Iterator<Item = &'a Collider> + 'a {
@@ -132,6 +140,27 @@ impl Entity {
             })
             .into_iter()
             .flatten()
+    }
+
+    pub fn get_current_boundary(&self, world: &PhysicsWorld) -> Option<Boundary> {
+        self.get_intersecting_colliders(world)
+            .find_map(|other_collider| {
+                if !other_collider.is_sensor() {
+                    return None;
+                }
+
+                Boundary::from_repr(other_collider.user_data as u32)
+            })
+    }
+
+    pub fn apply_entity_effects(&mut self, effects: &EntityEffects, world: &mut PhysicsWorld) {
+        let mut vel = self.get_velocity(world);
+
+        for velocity_op in &effects.velocity_ops {
+            vel = velocity_op(vel);
+        }
+
+        self.set_velocity(world, vel);
     }
 }
 
@@ -163,10 +192,15 @@ pub trait HasEntity {
         self.entity_mut().set_velocity(world, vel);
     }
 
-    fn get_intersecting_colliders<'a>(
-        &self,
-        world: &'a PhysicsWorld,
-    ) -> impl Iterator<Item = &'a Collider> + 'a {
-        self.entity().get_intersecting_colliders(world)
+    fn get_current_boundary(&self, world: &PhysicsWorld) -> Option<Boundary> {
+        self.entity().get_current_boundary(world)
     }
+
+    fn apply_entity_effects(&mut self, effects: &EntityEffects, world: &mut PhysicsWorld) {
+        self.entity_mut().apply_entity_effects(effects, world);
+    }
+}
+
+pub enum Npc {
+    Enemy(Enemy),
 }

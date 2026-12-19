@@ -12,16 +12,12 @@ use rapier2d::prelude::*;
 use strum::FromRepr;
 use tiled::{Layer, LayerTile, Loader, Map, Object, TileLayer};
 
-use crate::models::vec2f::{Vec2f, vec2f};
+use crate::models::{
+    level::boundary::Boundary,
+    vec2f::{Vec2f, vec2f},
+};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, FromRepr)]
-#[repr(u32)]
-pub enum Boundary {
-    Wall = 0,
-    Stair = 1,
-    StairRight = 2,
-    StairLeft = 3,
-}
+pub mod boundary;
 
 pub struct Level {
     map: Map,

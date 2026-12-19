@@ -3,8 +3,8 @@ use rapier2d::pipeline::PhysicsWorld;
 
 use crate::constants::PIXELS_PER_TILE;
 use crate::models::context::InputContext;
-use crate::models::entity::{Entity, EntityDirection, EntityState, HasEntity};
-use crate::models::level::Boundary;
+use crate::models::entity::{Entity, EntityDirection, EntityEffects, EntityState, HasEntity};
+use crate::models::level::boundary::Boundary;
 use crate::models::sprite::Sprite;
 use crate::models::vec2f::Vec2f;
 
@@ -60,42 +60,6 @@ impl Player {
 
         self.remove_world_physics(current_world);
         self.init_world_physics_at(next_world, pos);
-    }
-
-    pub fn current_boundary(&self, world: &PhysicsWorld) -> Option<Boundary> {
-        self.get_intersecting_colliders(world)
-            .find_map(|other_collider| {
-                if !other_collider.is_sensor() {
-                    return None;
-                }
-
-                Boundary::from_repr(other_collider.user_data as u32)
-            })
-    }
-
-    pub fn apply_boundary_effect(&mut self, world: &mut PhysicsWorld, boundary: Boundary) {
-        let mut vel = self.get_velocity(world);
-
-        match boundary {
-            Boundary::Stair => {
-                vel = vel * STAIR_SPEED_MULTIPLIER;
-            }
-            Boundary::StairRight => {
-                vel = vel * STAIR_SPEED_MULTIPLIER;
-                if vel.x != 0.0 {
-                    vel.y = -vel.x * STAIR_SLOPE;
-                }
-            }
-            Boundary::StairLeft => {
-                vel = vel * STAIR_SPEED_MULTIPLIER;
-                if vel.x != 0.0 {
-                    vel.y = vel.x * STAIR_SLOPE;
-                }
-            }
-            Boundary::Wall => {}
-        }
-
-        self.set_velocity(world, vel);
     }
 
     fn handle_idle(&mut self, world: &mut PhysicsWorld) {

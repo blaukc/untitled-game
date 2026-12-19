@@ -38,5 +38,7 @@ impl Enemy {
         }
     }
 
+    pub fn update() {}
+
     pub fn draw() {}
 }
