@@ -1,12 +1,15 @@
 use macroquad::prelude::*;
 
-use crate::models::state::{Screen, State};
+use crate::models::{
+    context::InputContext,
+    state::{Screen, State},
+};
 
 mod button;
 mod text;
 
-pub fn update_menu(state: &mut State) {
-    if button::play_button().clicked() || is_key_pressed(KeyCode::Space) {
+pub fn update_menu(state: &mut State, input_ctx: &InputContext) {
+    if button::play_button().clicked() || input_ctx.is_space_pressed {
         state.screen = Screen::Game;
     }
 }

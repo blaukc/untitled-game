@@ -23,12 +23,12 @@ pub fn get_input_context() -> InputContext {
         player_attack_angle = Some(mouse.y.atan2(mouse.x));
     }
 
-    let is_esc_pressed = is_key_pressed(KeyCode::Escape);
-
     InputContext {
         dt: get_frame_time().min(0.05),
         player_move_unit_vector,
         player_attack_angle,
-        is_esc_pressed,
+        is_space_pressed: is_key_pressed(KeyCode::Space),
+        is_esc_pressed: is_key_pressed(KeyCode::Escape),
+        is_f3_pressed: is_key_pressed(KeyCode::F3),
     }
 }

@@ -21,10 +21,10 @@ impl Vec2f {
         Self { x: vec.x, y: vec.y }
     }
 
-    #[inline]
-    pub const fn from_mq(vec: MqVec2) -> Self {
-        Self { x: vec.x, y: vec.y }
-    }
+    // #[inline]
+    // pub const fn from_mq(vec: MqVec2) -> Self {
+    //     Self { x: vec.x, y: vec.y }
+    // }
 
     #[inline]
     pub fn length(self) -> f32 {

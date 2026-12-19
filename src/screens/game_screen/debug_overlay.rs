@@ -1,19 +1,20 @@
 use crate::models::{
+    context::InputContext,
     entity::HasEntity,
     state::{GameState, State},
 };
 
 use macroquad::prelude::*;
 
-fn toggle_debug_overlay(game_state: &mut GameState) {
-    if is_key_pressed(KeyCode::F3) {
+fn toggle_debug_overlay(game_state: &mut GameState, input_ctx: &InputContext) {
+    if input_ctx.is_f3_pressed {
         game_state.show_debug = !game_state.show_debug;
     }
 }
 
-pub fn update_debug_overlay(state: &mut State) {
+pub fn update_debug_overlay(state: &mut State, input_ctx: &InputContext) {
     let game_state = &mut state.game;
-    toggle_debug_overlay(game_state);
+    toggle_debug_overlay(game_state, &input_ctx);
 }
 
 pub fn draw_debug_overlay(state: &State) {

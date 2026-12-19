@@ -1,11 +1,12 @@
-use crate::models::state::{GameState, GameStatus, Screen, State};
-
-use macroquad::prelude::*;
+use crate::models::{
+    context::InputContext,
+    state::{GameState, GameStatus, Screen, State},
+};
 
 mod buttons;
 
-fn toggle_pause(game_state: &mut GameState) {
-    if is_key_pressed(KeyCode::Escape) {
+fn toggle_pause(game_state: &mut GameState, input_ctx: &InputContext) {
+    if input_ctx.is_esc_pressed {
         game_state.status = match game_state.status {
             GameStatus::Playing => GameStatus::Paused,
             GameStatus::Paused => GameStatus::Playing,
@@ -14,9 +15,9 @@ fn toggle_pause(game_state: &mut GameState) {
     }
 }
 
-pub fn update_pause_menu(state: &mut State) {
+pub fn update_pause_menu(state: &mut State, input_ctx: &InputContext) {
     let game_state = &mut state.game;
-    toggle_pause(game_state);
+    toggle_pause(game_state, &input_ctx);
 
     if game_state.status != GameStatus::Paused {
         return;
